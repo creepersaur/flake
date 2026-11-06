@@ -1467,6 +1467,11 @@ pub fn create_empty_texture(width: u32, height: u32, filter_type: FilterType) ->
     })
 }
 
+/// Deletes the texture from memory, freeing VRAM.
+pub fn free_texture(texture: Texture) {
+    ctx(|s| s.free_texture(texture.id))
+}
+
 /// Loads a texture from an image file using linear filtering. Panics if the file can't be read or decoded.
 pub fn load_texture(path: &str) -> Texture {
     ctx(|s| {

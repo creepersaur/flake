@@ -62,7 +62,8 @@ pub struct State {
     render_pipeline_premul: RenderPipeline,
     depth_texture: GpuTexture,
     msaa_view: TextureView,
-    textures: Vec<TextureEntry>,
+    textures: Vec<Option<TextureEntry>>,
+    free_textures: Vec<usize>,
     texture_layout: BindGroupLayout,
 
     // Draw State
@@ -162,7 +163,8 @@ impl State {
             render_pipeline_premul,
             depth_texture,
             msaa_view,
-            textures: Vec::with_capacity(128),
+            textures: Vec::with_capacity(256),
+            free_textures: Vec::with_capacity(128),
             texture_layout,
 
             clear_color: None,
@@ -373,6 +375,27 @@ impl State {
         }
     }
 
+    fn insert_texture(&mut self, entry: TextureEntry) -> usize {
+        if let Some(id) = self.free_textures.pop() {
+            self.textures[id] = Some(entry);
+            id
+        } else {
+            self.textures.push(Some(entry));
+            self.textures.len() - 1
+        }
+    }
+
+    pub fn free_texture(&mut self, id: usize) {
+        if id == 0 {
+            return; // keep the 1x1 white texture
+        }
+
+        if let Some(entry) = self.textures.get_mut(id).and_then(|e| e.take()) {
+            entry.gpu.texture.destroy();
+            self.free_textures.push(id);
+        }
+    }
+
     pub fn add_texture(&mut self, img: image::DynamicImage, filter_type: FilterType) -> usize {
         let gpu =
             GpuTexture::from_image(&self.device, &self.queue, &img, filter_type, None).unwrap();
@@ -390,12 +413,11 @@ impl State {
                 },
             ],
         });
-        self.textures.push(TextureEntry {
+        self.insert_texture(TextureEntry {
             gpu,
             bind_group,
             premultiplied: false,
-        });
-        self.textures.len() - 1
+        })
     }
 
     pub fn add_gpu_texture(&mut self, gpu: GpuTexture, premultiplied: bool) -> usize {
@@ -413,12 +435,11 @@ impl State {
                 },
             ],
         });
-        self.textures.push(TextureEntry {
+        self.insert_texture(TextureEntry {
             gpu,
             bind_group,
             premultiplied,
-        });
-        self.textures.len() - 1
+        })
     }
 
     /// Loads the diffuse texture and builds its bind group layout + bind group.
@@ -450,7 +471,7 @@ impl State {
 
     /// Uploads the current image pixel data to an existing GPU texture.
     pub fn update_texture(&self, texture_id: usize, image: &Image) {
-        if let Some(entry) = self.textures.get(texture_id) {
+        if let Some(Some(entry)) = self.textures.get(texture_id) {
             let texture = &entry.gpu.texture;
 
             let bytes_per_row = image.width * 4;
@@ -752,7 +773,7 @@ impl State {
                         };
                         (
                             &rt.msaa_view,
-                            &self.textures[rt.texture.id].gpu.view,
+                            &self.textures[rt.texture.id].as_ref().unwrap().gpu.view,
                             &rt.depth.view,
                             load,
                         )

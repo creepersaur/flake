@@ -14,12 +14,26 @@ pub struct Image {
 }
 
 impl Image {
-    /// Creates a new black/transparent image filled with zeros (RGBA 8-bit).
+    /// Creates a new transparent image filled with zeros (RGBA 8-bit).
     pub fn new(width: u32, height: u32, filter_type: FilterType) -> Self {
         Self {
             width,
             height,
             data: vec![0; 4 * width as usize * height as usize],
+            filter_type,
+        }
+    }
+
+    /// Creates a new image filled with a certain `Color`.
+    pub fn from_color(width: u32, height: u32, color: Color, filter_type: FilterType) -> Self {
+        let px = color
+            .to_array()
+            .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+
+        Self {
+            width,
+            height,
+            data: px.repeat((width * height) as usize),
             filter_type,
         }
     }
@@ -141,12 +155,9 @@ impl Image {
 
     /// Converts this struct directly into `image::DynamicImage`.
     pub fn to_dynamic(&self) -> DynamicImage {
-        let buffer = ImageBuffer::<Rgba<u8>, Vec<u8>>::from_raw(
-            self.width,
-            self.height,
-            self.data.clone(),
-        )
-            .expect("Failed to create ImageBuffer from Image data");
+        let buffer =
+            ImageBuffer::<Rgba<u8>, Vec<u8>>::from_raw(self.width, self.height, self.data.clone())
+                .expect("Failed to create ImageBuffer from Image data");
 
         DynamicImage::ImageRgba8(buffer)
     }

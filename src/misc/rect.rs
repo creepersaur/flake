@@ -200,7 +200,7 @@ impl Rect {
     }
 
     /// Smallest rect that fully contains both `self` and `other`
-    pub fn union(&self, other: &Rect) -> Self {
+    pub fn union(&self, other: Rect) -> Self {
         let x1 = self.x.min(other.x);
         let y1 = self.y.min(other.y);
         let x2 = (self.x + self.w).max(other.x + other.w);
@@ -286,7 +286,7 @@ impl Rect {
     }
 
     /// AABB overlap test
-    pub const fn intersects(&self, other: &Rect) -> bool {
+    pub const fn intersects(&self, other: Rect) -> bool {
         self.x < other.x + other.w
             && self.x + self.w > other.x
             && self.y < other.y + other.h
@@ -308,7 +308,7 @@ impl Rect {
     }
 
     /// True if `self` fully contains `other`
-    pub const fn contains_rect_fully(&self, other: &Rect) -> bool {
+    pub const fn contains_rect_fully(&self, other: Rect) -> bool {
         self.x <= other.x
             && self.y <= other.y
             && self.x + self.w >= other.x + other.w
@@ -409,7 +409,7 @@ impl Rect {
     pub fn resolve_collision_obb(
         &mut self,
         angle: f32,
-        other: &Rect,
+        other: Rect,
         other_angle: f32,
     ) -> Option<Vector2> {
         let mtv = self.intersection_obb(angle, other, other_angle)?;
@@ -423,7 +423,7 @@ impl Rect {
 
     /// OBB vs OBB collision (SAT). Angles are in radians, each rect rotates around its own center.
     /// Returns the minimum translation vector that pushes `self` out of `other`, or `None` if not colliding.
-    pub fn intersection_obb(&self, angle: f32, other: &Rect, other_angle: f32) -> Option<Vector2> {
+    pub fn intersection_obb(&self, angle: f32, other: Rect, other_angle: f32) -> Option<Vector2> {
         let dot = |a: Vector2, b: Vector2| a.x * b.x + a.y * b.y;
         let axes = |a: f32| {
             let (s, c) = a.sin_cos();
@@ -463,11 +463,13 @@ impl Rect {
     }
 
     /// Bool-only OBB overlap test
-    pub fn intersects_obb(&self, angle: f32, other: &Rect, other_angle: f32) -> bool {
+    pub fn intersects_obb(&self, angle: f32, other: Rect, other_angle: f32) -> bool {
         self.intersection_obb(angle, other, other_angle).is_some()
     }
 
-    /// Corners of the rect rotated by `angle` (radians) around its center
+    /// Corners of the rect rotated by `angle` (radians) around its center.
+    ///
+    /// **NOTE:** corners are TL, TR, BR, BL, different from `corners()`
     pub fn corners_by_angle(&self, angle: f32) -> [Vector2; 4] {
         let c = self.center();
         let (s, co) = angle.sin_cos();

@@ -231,14 +231,16 @@ impl DrawState {
     pub fn draw_batches<'a>(
         &'a self,
         pass: &mut RenderPass<'a>,
-        textures: &'a [TextureEntry],
+        textures: &'a [Option<TextureEntry>],
         range: std::ops::Range<usize>,
         normal: &'a RenderPipeline,
         premul: &'a RenderPipeline,
     ) {
         let mut current: Option<bool> = None;
         for b in &self.batches[range] {
-            let entry = &textures[b.texture];
+            let Some(entry) = textures.get(b.texture).and_then(|e| e.as_ref()) else {
+                continue;
+            };
             if current != Some(entry.premultiplied) {
                 pass.set_pipeline(if entry.premultiplied { premul } else { normal });
                 current = Some(entry.premultiplied);
@@ -752,18 +754,20 @@ impl DrawState {
         self.text_len += 1;
     }
 
-    pub fn draw_richtext<'a, I>(&mut self, position: Vector2<f32>, size: f32, font: Option<&Font>, color: Color, spans: I)
-    where
+    pub fn draw_richtext<'a, I>(
+        &mut self,
+        position: Vector2<f32>,
+        size: f32,
+        font: Option<&Font>,
+        color: Color,
+        spans: I,
+    ) where
         I: IntoIterator,
         I::Item: Borrow<Span<'a>>,
     {
         self.increment_z();
-        
-        let default_font_id = if let Some(f) = font {
-            f.id
-        } else {
-            FontId(0)
-        };
+
+        let default_font_id = if let Some(f) = font { f.id } else { FontId(0) };
 
         let first = self.span_refs.len();
         for s in spans {

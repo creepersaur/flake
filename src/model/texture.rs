@@ -1,4 +1,4 @@
-use crate::prelude::{update_texture, Rect, Vector2, WHITE, Image};
+use crate::prelude::{Image, Rect, Vector2, WHITE, update_texture};
 use anyhow::*;
 use image::GenericImageView;
 use wgpu::*;
@@ -49,6 +49,10 @@ pub struct Texture {
 }
 
 impl Texture {
+    pub fn id(&self) -> usize {
+        self.id
+    }
+
     pub fn width(&self) -> u32 {
         self.width
     }
@@ -85,7 +89,11 @@ impl GpuTexture {
         filter_type: FilterType,
         format: TextureFormat,
     ) -> Result<Self> {
-        let size = Extent3d { width, height, depth_or_array_layers: 1 };
+        let size = Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
 
         let texture = device.create_texture(&TextureDescriptor {
             label: Some("render target"),
@@ -93,7 +101,7 @@ impl GpuTexture {
             mip_level_count: 1, // render attachments must be single-mip
             sample_count: 1,
             dimension: TextureDimension::D2,
-            format,             // was Rgba8UnormSrgb
+            format, // was Rgba8UnormSrgb
             usage: TextureUsages::TEXTURE_BINDING
                 | TextureUsages::COPY_DST
                 | TextureUsages::RENDER_ATTACHMENT,
@@ -112,7 +120,11 @@ impl GpuTexture {
             ..Default::default()
         });
 
-        Ok(Self { texture, view, sampler })
+        Ok(Self {
+            texture,
+            view,
+            sampler,
+        })
     }
 
     #[allow(unused)]
@@ -290,12 +302,7 @@ impl GpuTexture {
     /// Stores the depth of each pixel for depth testing.
     pub const DEPTH_FORMAT: TextureFormat = TextureFormat::Depth32Float;
 
-    pub fn create_depth_texture(
-        device: &Device,
-        width: u32,
-        height: u32,
-        label: &str,
-    ) -> Self {
+    pub fn create_depth_texture(device: &Device, width: u32, height: u32, label: &str) -> Self {
         let size = Extent3d {
             width: width.max(1),
             height: height.max(1),

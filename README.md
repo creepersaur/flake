@@ -46,10 +46,10 @@ directly:
 loop {
     // If you don't clear the background it will be transparent
     clear_background(BLACK);
-    
+
     draw_rectangle(50.0, 50.0, 200.0, 50.0, BLUE);
     draw_rectangle_lines(50.0, 50.0, 200.0, 50.0, 5.0, RED); // outline
-    
+
     end_frame ! () // Remember to end the frame to avoid crashing
 }
 ```
@@ -273,6 +273,11 @@ let my_texture = load_texture("src/Cupcake.png");
 draw_texture(my_texture, 50.0, 50.0, 100.0, 100.0, WHITE);
 ```
 
+```rust
+// To delete a texture and avoid memory leaks
+free_texture(my_texture);
+```
+
 ### Loading a Texture
 
 You can load a texture by using these methods:
@@ -322,6 +327,18 @@ pub struct DrawTextureParams {
 }
 ```
 
+### Freeing a Texture
+
+Textures can be relatively expensive, and storing a lot of high resolution ones at the same time
+(such as for video playback or animations) can take up too much memory.
+
+If you keep making new textures you'll get a `wgpu: out of memory` error, or a memory leak.
+To avoid this, you can free/delete a texture. This will free up VRAM and let you create more textures:
+
+```rust
+free_texture(my_texture);
+```
+
 ---
 
 ## RenderTarget
@@ -348,3 +365,404 @@ since creating targets infinitely at runtime will clog memory and speed.
 // Draw the RenderTarget's texture at (0, 0) with size (100, 100)
 draw_texture(target.texture, 0.0, 0.0, 100.0, 100.0, WHITE);
 ```
+
+# Flake Types
+
+Flake gives you access to a lot of new enums and structs. All exported through the prelude.
+(Some are exported versions of those from its dependencies).
+
+A few of these include:
+
+### - `Rect`
+
+Short for rectangle, is a struct that contains methods for Rectangle related operations.
+Some of which include point intersections, AABB and OBB collisions, etc. It does not carry rotation data.
+
+```rust
+struct Rect {
+    x: f32,
+    y: f32,
+    w: f32, // width
+    h: f32, // height
+}
+```
+
+You can create a rect using `Rect::new()` or `rect()` and its many other creation methods.
+
+<details>
+<summary>More Information on Rect</summary>
+
+`Rect { x, y, w, h }` is `Debug + Clone + Copy + Default + PartialEq + PartialOrd` and converts `Into<[f32; 4]>`.
+
+### Constructors
+
+| Method | Description |
+| --- | --- |
+| `Rect::new(x, y, w, h)` | Create from position and size |
+| `Rect::from_corners(a, b)` | From two corner points (any order) |
+| `Rect::from_center(center, w, h)` | Centered on a point |
+
+### Edges
+
+`left()`, `right()`, `top()`, `bottom()`
+
+### Points
+
+| Method | Description |
+| --- | --- |
+| `top_left()`, `top_right()`, `bottom_left()`, `bottom_right()` | Corner points |
+| `corners()` | All four corners |
+| `center()` | Center point |
+| `xy()` / `position()` | Position as `Vector2` |
+| `wh()` / `size()` | Size as `Vector2` |
+| `xw()`, `xh()`, `yw()`, `yh()` | Mixed component pairs |
+| `to_array()` | `[x, y, w, h]` |
+
+### Measurements
+
+`area()`, `perimeter()`
+
+### Builders (return a new Rect)
+
+| Method | Description |
+| --- | --- |
+| `with_x(x)`, `with_y(y)`, `with_w(w)`, `with_h(h)` | Replace one field |
+| `with_position(pos)`, `with_position_xy(x, y)` | Replace position |
+| `with_size(size)` | Replace size |
+| `translated(offset)` | Move by an offset |
+| `centered_at(center)` | Move so the center is at a point |
+| `inflated(amount)` | Grow/shrink on all sides (negative shrinks) |
+| `scaled(factor)` | Scale around the top-left corner |
+| `scaled_from_center(factor)` | Scale around the center |
+| `union(other)` | Smallest rect containing both |
+| `normalized()` | Fix negative width/height |
+| `lerp(other, t)` | Interpolate between two rects |
+| `clamp_point(point)` | Clamp a point inside the rect |
+
+### Mutating
+
+| Method | Description |
+| --- | --- |
+| `change_position_by(offset)` | Move in place |
+| `change_size_by(offset)` | Resize in place |
+| `update(new_rect)` | Overwrite and return the new rect |
+
+### Point and mouse tests
+
+| Method | Description |
+| --- | --- |
+| `contains_point(x, y)` / `contains_point_vec2(p)` | Inside or on the edge |
+| `contains_point_fully(x, y)` / `contains_point_fully_vec2(p)` | Strictly inside |
+| `contains_mouse()` / `contains_mouse_fully()` | Mouse test (window-relative) |
+| `contains_mouse_global()` / `contains_mouse_fully_global()` | Mouse test, works while unfocused |
+
+### AABB collision
+
+| Method | Description |
+| --- | --- |
+| `intersects(other)` | Overlap test |
+| `intersection(other)` | Overlapping region as `Option<Rect>` |
+| `contains_rect_fully(other)` | `self` fully contains `other` |
+| `resolve_collision(other)` | Push `self` out of `other`, returns normal |
+
+### OBB collision (rotated, SAT)
+
+| Method | Description |
+| --- | --- |
+| `intersection_obb(angle, other, other_angle)` | Minimum translation vector, or `None` |
+| `intersects_obb(angle, other, other_angle)` | Bool-only test |
+| `resolve_collision_obb(angle, other, other_angle)` | Push `self` out, returns normal |
+| `corners_by_angle(angle)` | Corners rotated around the center |
+
+### Drawing
+
+| Method | Description |
+| --- | --- |
+| `draw(color)` | Filled |
+| `draw_rounded(radius, color)` | Filled, rounded |
+| `draw_rounded_ex(tl, tr, bl, br, color)` | Filled, per-corner radii |
+| `draw_lines(thickness, color)` | Outline |
+| `draw_lines_rounded(radius, thickness, color)` | Rounded outline |
+| `draw_lines_rounded_ex(tl, tr, bl, br, thickness, color)` | Outline, per-corner radii |
+| `draw_rotated(angle, color)` | Filled, rotated around the center |
+| `draw_lines_rotated(angle, thickness, color)` | Outline, rotated |
+
+</details>
+
+### - `Color`
+
+A color stored as four `f32` channels (RGBA), each from 0.0 to 1.0. Defaults to `BLACK`.
+
+```rust
+struct Color {
+    r: f32,
+    g: f32,
+    b: f32,
+    a: f32, // alpha / transparency
+}
+```
+
+You can create a color using `Color::new()` or one of the many constants like `RED` and `WHITE`.
+
+<details>
+<summary>More Information on Color</summary>
+
+`Color` is `Debug + Clone + Copy + PartialEq` and can be sent to the GPU as-is (`bytemuck::Pod`).
+
+### Constructors
+
+| Method | Description |
+| --- | --- |
+| `Color::new(r, g, b, a)` | From normalized channels (0-1) |
+| `Color::from_rgb(r, g, b)` | Normalized, alpha = 1 |
+| `Color::from_rgba8(r, g, b, a)` | From 0-255 values |
+| `Color::from_rgb8(r, g, b)` | From 0-255 values, alpha = 1 |
+| `Color::from_hsv(h, s, v)` / `from_hsva(h, s, v, a)` | From hue, saturation, value (all 0-1) |
+| `Color::from_hex("#RRGGBB")` | Accepts `RGB`, `RGBA`, `RRGGBB`, `RRGGBBAA`, with or without `#`. Returns `Option<Color>` |
+| `Color::splat(v)` / `splat_alpha(v, a)` | Same value for R, G and B |
+| `Color::from_vec3(v)` / `from_vec4(v)` | From a `Vector3` / `Vector4` |
+
+### Modifying (return a new Color)
+
+| Method | Description |
+| --- | --- |
+| `with_alpha(a)` | Same color, different alpha |
+| `lerp(other, t)` | Interpolate to another color |
+| `clamped()` | Clamp all channels to 0-1 |
+
+### Converting
+
+| Method | Description |
+| --- | --- |
+| `to_array()` / `to_array_rgb()` | `[r, g, b, a]` / `[r, g, b]` as `f32` |
+| `to_rgb()` / `to_rgba()` | Tuples of `u8` (0-255) |
+| `to_hsv()` / `to_hsva()` | Tuples of 0-1 values |
+| `to_hex()` / `to_hex_alpha()` | `"#RRGGBB"` / `"#RRGGBBAA"` |
+| `to_vec3()` / `to_vec4()` | As `Vector3` / `Vector4` |
+| `to_wgpu()` | As `wgpu::Color` |
+
+`From` / `Into` also work with `[f32; 3]`, `[f32; 4]`, `(f32, f32, f32)` and `(f32, f32, f32, f32)`.
+
+### Math
+
+`+`, `-`, `*`, `/` between two colors (per channel), `*` and `/` with an `f32`, and the matching `+=`, `-=`, `*=`, `/=`.
+
+### Constants
+
+Every constant works as `RED` or `Color::RED`.
+
+| Constants |
+| --- |
+| `TRANSPARENT`, `WHITE`, `BLACK`, `LIGHT_BLACK` |
+| `GRAY`, `DARK_GRAY`, `LIGHT_GRAY` |
+| `RED`, `GREEN`, `BLUE`, `YELLOW`, `MAGENTA`, `PURPLE`, `CYAN`, `ORANGE` |
+| `DARK_` and `LIGHT_` versions of each color above (e.g. `DARK_RED`, `LIGHT_BLUE`) |
+
+</details>
+
+---
+
+### - `Span`
+
+A single piece of text used by `draw_rich_text()`. Any property left unset falls back to the defaults passed to `draw_rich_text()`.
+
+```rust
+struct Span<'a> {
+    text: &'a str,
+    color: Option<Color>,
+    size: Option<f32>,
+    font_id: Option<FontId>,
+}
+```
+
+You can create a span using `Span::new()` or `span()` and chain the `with_` methods.
+
+<details>
+<summary>More Information on Span</summary>
+
+`Span` is `Debug + Clone + Copy`. All methods are `const`.
+
+| Method | Description |
+| --- | --- |
+| `Span::new(text)` | Create a span from text |
+| `with_color(color)` | Set the color |
+| `with_size(size)` | Set the font size |
+| `with_font(Some(&font))` | Set the font (`None` for the default) |
+
+```rust
+draw_rich_text(vec2(10.0, 10.0), 16.0, None, WHITE, &[
+    Span::new("Hello, "),
+    Span::new("world").with_color(RED).with_size(30.0),
+]);
+```
+
+</details>
+
+---
+
+### - `Timer`
+
+A timer that counts down each frame. It can be paused, extended, repeated and awaited. Timers do nothing until they are added to the timer list with `add_timer()` or `start()`.
+
+```rust
+struct Timer(Rc<RefCell<TimerData>>);
+
+struct TimerData {
+    time_left: f32,
+    paused: bool,
+    is_active: bool, // in the timer list
+    repeating: bool,
+}
+```
+
+You can create a timer using `Timer::new()` or `Timer::new_repeating()`. Create it before the `loop {}`.
+
+<details>
+<summary>More Information on Timer</summary>
+
+`Timer` is `Clone + PartialEq`. Cloning is cheap and shares the same state. Read fields with `timer.0.borrow()`. A finished timer is removed from the timer list.
+
+### Creating and starting
+
+| Method | Description |
+| --- | --- |
+| `Timer::new(seconds)` | One-shot timer |
+| `Timer::new_repeating(seconds)` | Restarts after completing |
+| `start()` / `add_timer(timer)` | Add to the timer list |
+| `restart()` | Reset and start again |
+
+### Checking
+
+| Method | Description |
+| --- | --- |
+| `completed()` | Just completed this frame |
+| `ongoing()` | Time left > 0 |
+| `is_active()` | In the timer list |
+| `on_completion(\|\| {...})` | Run an action on completion (call every frame) |
+| `completed_and_restart()` | `completed()`, and restarts if true |
+| `wait().await` | Async wait until completed |
+
+### Controlling
+
+| Method | Description |
+| --- | --- |
+| `pause()`, `unpause()` | Pause control |
+| `set_paused(bool)`, `toggle_paused()` | Pause control |
+| `extend(seconds)` | Add (or subtract) time |
+| `reset()` | Back to the original time (ignores `extend()`) |
+| `finish()` | Set time left to 0 |
+| `tick(dt)` | Tick down manually (done automatically) |
+
+</details>
+
+---
+
+### - `Font`
+
+A handle to a loaded font. Cloning is free since the data is shared.
+
+```rust
+struct Font {
+    id: FontId,
+    data: Arc<[u8]>,
+}
+```
+
+You can create a font using `load_font_from_path()` or `load_font_from_bytes()`, which also register it for you. Load fonts before the `loop {}`.
+
+<details>
+<summary>More Information on Font</summary>
+
+`Font` is `Clone + PartialEq`.
+
+| Method | Description |
+| --- | --- |
+| `Font::from_path(id, path)` | Read a font file (panics if missing) |
+| `Font::from_bytes(id, &[u8])` | From a byte slice |
+| `Font::from_bytes_vec(id, Vec<u8>)` | From an owned `Vec` |
+| `Font::from_id(id)` | Refer to an already-loaded font |
+| `Font::from_font_id(FontId)` | Same, from a `FontId` |
+
+</details>
+
+---
+
+### - `Image`
+
+CPU-side pixel data in RGBA format (`4 * w * h` bytes, 8 bits per channel). Use it to edit pixels, then upload it to a `Texture`.
+
+```rust
+struct Image {
+    width: u32,
+    height: u32,
+    data: Vec<u8>,
+    filter_type: FilterType,
+}
+```
+
+You can create an image using `Image::new()`, `Image::from_color()` and its other creation methods.
+
+<details>
+<summary>More Information on Image</summary>
+
+`Image` is `Debug + Clone + Default`. Colors passed to or returned from its methods are normalized (0.0 to 1.0).
+
+### Creating
+
+| Method | Description |
+| --- | --- |
+| `Image::new(w, h, filter)` | Transparent image |
+| `Image::from_color(w, h, color, filter)` | Filled with one color |
+| `Image::from_data(w, h, filter, Vec<u8>)` | Wrap an RGBA buffer |
+| `Image::from_pixels(w, h, filter, Vec<Color>)` | From a list of colors |
+| `Image::from_dynamic(&DynamicImage, filter)` | From the `image` crate |
+| `with_filter_type(filter)` | Change the filter type |
+
+### Pixels
+
+| Method | Description |
+| --- | --- |
+| `set_pixel(x, y, color)` | Set a pixel (ignored if out of bounds) |
+| `get_pixel(x, y)` | `Option<Color>` |
+| `clear([r, g, b, a])` | Fill the whole image |
+
+### Converting
+
+| Method | Description |
+| --- | --- |
+| `to_dynamic()` | `image::DynamicImage` |
+| `to_rgba8_buffer()` | `image::RgbaImage` |
+
+Upload it with `load_texture_from_image(&image)` or `update_texture(texture, &image)`. When updating, the image must be the same size as the texture.
+
+</details>
+
+---
+
+### - `Vector2`, `Vector3`, `Vector4`
+
+Short for 2D, 3D and 4D vectors of `f32`. They are aliases of the `cgmath` types, so every `cgmath` method works. `Quaternion` is exported too.
+
+```rust
+struct Vector2 { x: f32, y: f32 }
+struct Vector3 { x: f32, y: f32, z: f32 }
+struct Vector4 { x: f32, y: f32, z: f32, w: f32 }
+```
+
+You can create a vector using `vec2()`, `vec3()`, `vec4()` or `Vector2::new()`.
+
+<details>
+<summary>More Information on Vectors</summary>
+
+Common `cgmath` methods include `dot`, `cross` (`Vector3`), `magnitude`, `normalize` and `zero()`. Flake adds the following:
+
+| Method | Works on | Description |
+| --- | --- | --- |
+| `normalize_or_zero()` | All vectors | Normalize, or zero if the length is 0 |
+| `one()` | All vectors | All components 1 |
+| `neg_one()` | All vectors | All components -1 |
+| `angle_rad()` | `Vector2` | Angle in radians [-π, π] relative to (1, 0) |
+| `angle_towards(target)` | `Vector2` | Angle looking from this point toward a target |
+| `lerp(a, b, t)` | Free function | Linear interpolation |
+
+</details>
