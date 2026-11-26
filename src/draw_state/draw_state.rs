@@ -546,7 +546,7 @@ impl DrawState {
             let (a, b) = (win[0], win[1]);
 
             if rounded {
-                self.draw_circle(a.x, a.y, thickness, color);
+                self.draw_circle(a.x, a.y, thickness / 2.0, color);
             }
             self.draw_line(a.x, a.y, b.x, b.y, thickness, color);
         }
@@ -559,7 +559,7 @@ impl DrawState {
         }
 
         if rounded && let Some(a) = points.last() {
-            self.draw_circle(a.x, a.y, thickness, color);
+            self.draw_circle(a.x, a.y, thickness / 2.0, color);
         }
     }
 
