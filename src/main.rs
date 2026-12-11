@@ -2,18 +2,16 @@ use flake::prelude::*;
 
 #[flake]
 async fn main() {
-    let (target, cam) = render_target_with_cam2d(100, 200, FilterType::Linear);
+	let texture = load_texture_from_data(2, 1, &[
+		1.0, 0.0, 0.0, 1.0,
+		0.0, 0.0, 0.0, 0.0
+	]);
 
     loop {
-		if !target.freed() {
-			set_camera(&cam);
-			draw_circle(0.0, 0.0, 50.0, BLUE);
-			clear_background(RED);
-		}
-
 		set_default_camera();
         clear_background(BLACK);
-		draw_texture_ex(target.texture, 0.0, 0.0, DrawTextureParams {
+		draw_texture_ex(texture, 0.0, 0.0, DrawTextureParams {
+			dest_size: Some(vec2(100.0, 100.0)),
 			corner_radius: vec4(40.0, 40.0, 40.0, 40.0),
 			..Default::default()
 		});
