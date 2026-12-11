@@ -46,11 +46,16 @@ pub struct Texture {
     pub(crate) id: usize,
     pub(crate) width: u32,
     pub(crate) height: u32,
+	pub(crate) filter_type: FilterType,
 }
 
 impl Texture {
     pub fn id(&self) -> usize {
         self.id
+    }
+
+    pub fn filter_type(&self) -> FilterType {
+        self.filter_type
     }
 
     pub fn width(&self) -> u32 {
@@ -104,7 +109,8 @@ impl GpuTexture {
             format, // was Rgba8UnormSrgb
             usage: TextureUsages::TEXTURE_BINDING
                 | TextureUsages::COPY_DST
-                | TextureUsages::RENDER_ATTACHMENT,
+                | TextureUsages::RENDER_ATTACHMENT
+				| TextureUsages::COPY_SRC,
             view_formats: &[],
         });
 
@@ -169,7 +175,8 @@ impl GpuTexture {
             format: TextureFormat::Rgba8UnormSrgb,
             usage: TextureUsages::TEXTURE_BINDING
                 | TextureUsages::COPY_DST
-                | TextureUsages::RENDER_ATTACHMENT,
+                | TextureUsages::RENDER_ATTACHMENT
+				| TextureUsages::COPY_SRC,
             view_formats: &[],
         });
 
@@ -318,7 +325,8 @@ impl GpuTexture {
             format: Self::DEPTH_FORMAT,
             usage: TextureUsages::RENDER_ATTACHMENT
                 | TextureUsages::TEXTURE_BINDING
-                | TextureUsages::COPY_DST,
+                | TextureUsages::COPY_DST
+				| TextureUsages::COPY_SRC,
             view_formats: &[],
         };
 

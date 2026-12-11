@@ -1463,6 +1463,7 @@ pub fn create_empty_texture(width: u32, height: u32, filter_type: FilterType) ->
             id: s.add_gpu_texture(gpu, false),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1478,11 +1479,13 @@ pub fn load_texture(path: &str) -> Texture {
         let image = image::load_from_memory(&std::fs::read(path).unwrap()).unwrap();
         let width = image.width();
         let height = image.height();
+		let filter_type = FilterType::Linear;
 
         Texture {
-            id: s.add_texture(image, FilterType::Linear),
+            id: s.add_texture(image, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1498,6 +1501,7 @@ pub fn load_texture_with_filter_type(path: &str, filter_type: FilterType) -> Tex
             id: s.add_texture(image, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1507,11 +1511,13 @@ pub fn load_texture_from_bytes(bytes: &[u8]) -> Texture {
     ctx(|s| {
         let image = image::load_from_memory(bytes).unwrap();
         let (width, height) = image.dimensions();
+		let filter_type = FilterType::Linear;
 
         Texture {
-            id: s.add_texture(image, FilterType::Linear),
+            id: s.add_texture(image, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1526,6 +1532,7 @@ pub fn load_texture_from_bytes_with_filter_type(bytes: &[u8], filter_type: Filte
             id: s.add_texture(image, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1537,11 +1544,13 @@ pub fn load_texture_from_data(width: u32, height: u32, data: &[f32]) -> Texture 
             .expect("Buffer size mismatch");
 
         let dynamic_img = DynamicImage::ImageRgba32F(img_buf);
+		let filter_type = FilterType::Linear;
 
         Texture {
-            id: s.add_texture(dynamic_img, FilterType::Linear),
+            id: s.add_texture(dynamic_img, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1565,6 +1574,7 @@ pub fn load_texture_from_data_with_filter_type(
             id: s.add_texture(dynamic_img, filter_type),
             width,
             height,
+			filter_type,
         }
     })
 }
@@ -1575,6 +1585,11 @@ pub fn load_texture_from_image(image: &Image) -> Texture {
     update_texture(tex, image);
 
     tex
+}
+
+/// Gets the `Image` from a texture.
+pub fn get_image_from_texture(texture: &Texture) -> Option<Image> {
+    ctx(|s| s.get_texture_image(texture.id(),texture.filter_type()))
 }
 
 /// Draws a texture stretched to `w` x `h` with its top-left at `(x, y)`.

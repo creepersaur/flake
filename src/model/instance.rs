@@ -77,6 +77,7 @@ impl InstanceRaw {
         11 => Float32x2, 12 => Float32x2, 13 => Float32x2,
         14 => Float32x4,
     ];
+
     pub fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: size_of::<Self>() as u64,

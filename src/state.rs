@@ -498,6 +498,81 @@ impl State {
         }
     }
 
+    /// Get texture image.
+    pub fn get_texture_image(&self, texture_id: usize, filter_type: FilterType) -> Option<Image> {
+        let entry = self.textures.get(texture_id)?;
+        let texture = entry.as_ref()?.gpu.view.texture();
+        let width = texture.width();
+        let height = texture.height();
+        let format = texture.format();
+
+        // Only works cleanly for uncompressed single-plane color formats (e.g. Rgba8Unorm / Bgra8Unorm).
+        let bytes_per_pixel = format.block_copy_size(None)?;
+        let unpadded_bytes_per_row = width * bytes_per_pixel;
+        let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let padded_bytes_per_row = unpadded_bytes_per_row.div_ceil(align) * align;
+
+        let staging = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("texture_readback_staging"),
+            size: (padded_bytes_per_row * height) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &staging,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded_bytes_per_row),
+                    rows_per_image: Some(height),
+                },
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        let submission = self.queue.submit(Some(encoder.finish()));
+
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |res| {
+            let _ = tx.send(res);
+        });
+
+        // wgpu 25+: device.poll(wgpu::PollType::Wait { submission_index: Some(submission), timeout: None })
+        // wgpu <=24: self.device.poll(wgpu::Maintain::Wait);
+        let _ = self.device.poll(wgpu::PollType::Wait {
+            submission_index: Some(submission),
+            timeout: None,
+        });
+        rx.recv().ok()?.ok()?;
+
+        let mapped = slice.get_mapped_range().ok()?;
+        let mut pixels = Vec::with_capacity((unpadded_bytes_per_row * height) as usize);
+        for row in mapped.chunks(padded_bytes_per_row as usize) {
+            pixels.extend_from_slice(&row[..unpadded_bytes_per_row as usize]);
+        }
+        drop(mapped);
+        staging.unmap();
+
+        // Swizzle B <-> R if the GPU texture is Bgra8* and `Image` expects RGBA.
+        if matches!(
+            format,
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
+        ) {
+            for px in pixels.chunks_exact_mut(4) {
+                px.swap(0, 2);
+            }
+        }
+
+        Some(Image::from_data(width, height, filter_type, &pixels))
+    }
+
     fn build_text_brush(
         device: &Device,
         fonts: &[FlakeFont],
@@ -1140,6 +1215,7 @@ impl State {
                 id: self.add_gpu_texture(gpu, true),
                 width,
                 height,
+                filter_type,
             },
 
             msaa_view: Self::create_msaa_view(&self.device, format, width, height),

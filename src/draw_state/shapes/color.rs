@@ -228,14 +228,33 @@ impl Color {
         Vector3::new(self.r, self.g, self.b)
     }
 
-    /// Convert color to an array of [r, g, b, a]
+    /// Convert color to an array of [r, g, b, a] where each goes from 0-1
     pub const fn to_array(&self) -> [f32; 4] {
         [self.r, self.g, self.b, self.a]
     }
 
-    /// Convert color to an array of [r, g, b]
+    /// Convert color to an array of [r, g, b] where each goes from 0-1
     pub const fn to_array_rgb(&self) -> [f32; 3] {
         [self.r, self.g, self.b]
+    }
+
+    /// Convert color to an array of [r, g, b, a] where each goes from 0-255
+    pub const fn to_array_u8(&self) -> [u8; 4] {
+        [
+            (self.r * 255.0) as u8,
+            (self.g * 255.0) as u8,
+            (self.b * 255.0) as u8,
+            (self.a * 255.0) as u8,
+        ]
+    }
+
+    /// Convert color to an array of [r, g, b] where each goes from 0-255
+    pub const fn to_array_u8_rgb(&self) -> [u8; 3] {
+        [
+            (self.r * 255.0) as u8,
+            (self.g * 255.0) as u8,
+            (self.b * 255.0) as u8,
+        ]
     }
 
     /// Convert color to a `wgpu::Color`

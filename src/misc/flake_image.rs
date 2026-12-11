@@ -1,5 +1,7 @@
+use std::path::Path;
+
 use crate::prelude::{Color, FilterType};
-use image::{DynamicImage, ImageBuffer, Rgba, RgbaImage};
+use image::{DynamicImage, ImageBuffer, ImageResult, Rgba, RgbaImage};
 
 /// # Image
 ///
@@ -39,7 +41,7 @@ impl Image {
     }
 
     /// Wraps an existing Vec<u8> RGBA buffer.
-    pub fn from_data(width: u32, height: u32, filter_type: FilterType, data: Vec<u8>) -> Self {
+    pub fn from_data(width: u32, height: u32, filter_type: FilterType, data: &[u8]) -> Self {
         debug_assert_eq!(
             data.len(),
             4 * width as usize * height as usize,
@@ -49,7 +51,7 @@ impl Image {
         Self {
             width,
             height,
-            data,
+            data: data.to_vec(),
             filter_type,
         }
     }
@@ -186,4 +188,15 @@ impl Image {
         ImageBuffer::from_raw(self.width, self.height, self.data.clone())
             .expect("Failed to create RGBA8 ImageBuffer")
     }
+
+	/// Saves the image to a file.
+	///
+	/// ## Example
+	///
+	/// ```rs
+	/// my_image.save_as("hello.txt")
+	/// ```
+	pub fn save_as<T: AsRef<Path>>(&self, path: T) -> ImageResult<()> {
+		self.to_dynamic().save(path)
+	}
 }

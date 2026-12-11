@@ -2,30 +2,23 @@ use flake::prelude::*;
 
 #[flake]
 async fn main() {
-    let mut frame = 0;
-    let mut max_id = 0;
+	let image = Image::from_data(2, 2, FilterType::Nearest, &[
+		255, 0, 0, 255,
+		0, 255, 0, 255,
+		0, 0, 255, 255,
+		255, 255, 0, 255
+	]);
+
+	// Create an empty texture and update it with the Image
+	let texture = create_empty_texture(2, 2, FilterType::Nearest);
+	texture.update(&image);
+
+	// Get the image back from the texture and save it to `hello.png`
+	let texture_image = get_image_from_texture(&texture).unwrap();
+	texture_image.save_as("hello.png").expect("Failed to save image");
 
     loop {
-        clear_background(WHITE);
-
-        // create 100 textures, then free them all
-        let mut batch = Vec::new();
-        for _ in 0..100 {
-            let img = Image::from_color(64, 64, RED, FilterType::Linear); // swap for however you build an Image
-            let tex = load_texture_from_image(&img); // swap for your real loader
-            max_id = max_id.max(tex.id());
-            batch.push(tex);
-        }
-        for tex in batch {
-            free_texture(tex);
-        }
-
-        frame += 1;
-        if frame % 20 == 0 {
-            println!("frame {frame}, total created {}, max id {max_id}", frame * 100);
-        }
-        // if reuse works, max_id stays around 100 forever
-        assert!(max_id < 200, "ids are growing, free list isn't reusing slots");
+		clear_background(BLACK);
 
         end_frame!();
     }
