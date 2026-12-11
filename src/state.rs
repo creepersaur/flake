@@ -14,7 +14,7 @@ use crate::misc::timer::Timer;
 use crate::model::instance::InstanceRaw;
 use crate::model::texture::{GpuTexture, TextureEntry};
 use crate::model::vertex::Vertex;
-use crate::prelude::{FilterType, Image};
+use crate::prelude::{Color as FlakeColor, FilterType, Image};
 use cgmath::Vector2;
 use cgmath::prelude::*;
 use rdev::EventType;
@@ -67,7 +67,7 @@ pub struct State {
     texture_layout: BindGroupLayout,
 
     // Draw State
-    pub clear_color: Option<crate::draw_state::shapes::color::Color>,
+    pub clear_color: Option<FlakeColor>,
     pub draw_state: DrawState,
 
     // Text
@@ -844,7 +844,9 @@ impl State {
                             LoadOp::Load
                         } else {
                             rt_cleared.push(rt.texture.id);
-                            LoadOp::Clear(Color::TRANSPARENT)
+                            LoadOp::Clear(
+                                seg.clear_color.unwrap_or(FlakeColor::TRANSPARENT).to_wgpu(),
+                            )
                         };
                         (
                             &rt.msaa_view,
@@ -1194,7 +1196,11 @@ impl State {
         (max_w.max(w), sf.height() + (lines - 1) as f32 * line_h)
     }
 
-    /// # RenderTarget
+    pub fn set_clear_color(&mut self, color: FlakeColor) {
+        self.draw_state.clear_current_segment(color);
+    }
+
+    // RenderTarget
 
     pub fn create_render_target(
         &mut self,

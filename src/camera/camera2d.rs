@@ -11,6 +11,15 @@ pub struct Camera2D {
     pub render_target: Option<RenderTarget>
 }
 
+impl Camera2D {
+	pub fn from_render_target(target: RenderTarget) -> Self {
+		Self {
+			render_target: Some(target),
+			..Default::default()
+		}
+	}
+}
+
 impl Camera for Camera2D {
     fn matrix(&self) -> cgmath::Matrix4<f32> {
         let left = self.position.x;

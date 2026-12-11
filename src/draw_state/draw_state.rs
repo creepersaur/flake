@@ -23,6 +23,7 @@ pub struct Segment {
     pub first_batch: usize,
     pub camera: Option<usize>,
     pub target: Option<RenderTarget>,
+    pub clear_color: Option<Color>,
     pub cam_pos: Vector2<f32>,
     pub zoom: f32,
 }
@@ -85,6 +86,7 @@ impl DrawState {
                 camera: None,
                 target: None,
                 cam_pos: Vector2::zero(),
+                clear_color: Some(Color::TRANSPARENT),
                 zoom: 1.0,
             }],
 
@@ -215,6 +217,7 @@ impl DrawState {
             first_batch: self.batches.len(),
             camera,
             target,
+            clear_color: Some(Color::TRANSPARENT),
             cam_pos,
             zoom,
         });
@@ -224,6 +227,7 @@ impl DrawState {
     pub fn segments(&self) -> &[Segment] {
         &self.segments
     }
+
     pub fn batch_count(&self) -> usize {
         self.batches.len()
     }
@@ -265,6 +269,7 @@ impl DrawState {
             camera: None,
             target: None,
             cam_pos: Vector2::zero(),
+            clear_color: Some(Color::TRANSPARENT),
             zoom: 1.0,
         });
 
@@ -276,6 +281,50 @@ impl DrawState {
         self.richtext_segments.clear();
 
         self.z_offset = 0.0;
+    }
+
+    pub fn clear_current_segment(&mut self, color: Color) {
+        let idx = self.segments.len() - 1;
+        let first = self.segments[idx].first_batch;
+
+        // shapes: cut each instance vec back to where this segment's batches began
+        let mut cut = [usize::MAX; 3];
+        for b in &self.batches[first..] {
+            let s = b.shape as usize;
+            cut[s] = cut[s].min(b.range.start as usize);
+        }
+        for s in 0..3 {
+            if cut[s] != usize::MAX {
+                self.instances[s].truncate(cut[s]);
+            }
+        }
+        self.batches.truncate(first);
+        self.last_batch = [None; 3];
+
+        // plain text: compact in place, keeps the String allocations
+        let mut w = 0;
+        for r in 0..self.text_len {
+            if self.text_queue[r].segment != idx {
+                self.text_queue.swap(w, r);
+                w += 1;
+            }
+        }
+        self.text_len = w;
+
+        // rich text: this segment's sections are at the tail
+        if let Some(p) = self.richtext_segments.iter().position(|&s| s == idx) {
+            let spans_start = self.richtext_sections[p].spans.start;
+            let text_start = self
+                .span_refs
+                .get(spans_start)
+                .map_or(self.richtext_text.len(), |r| r.range.start);
+            self.richtext_sections.truncate(p);
+            self.richtext_segments.truncate(p);
+            self.span_refs.truncate(spans_start);
+            self.richtext_text.truncate(text_start);
+        }
+
+        self.segments[idx].clear_color = Some(color);
     }
 
     pub fn draw_rectangle(
