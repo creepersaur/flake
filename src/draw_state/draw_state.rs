@@ -86,7 +86,7 @@ impl DrawState {
                 camera: None,
                 target: None,
                 cam_pos: Vector2::zero(),
-                clear_color: Some(Color::TRANSPARENT),
+                clear_color: None,
                 zoom: 1.0,
             }],
 
@@ -217,7 +217,7 @@ impl DrawState {
             first_batch: self.batches.len(),
             camera,
             target,
-            clear_color: Some(Color::TRANSPARENT),
+            clear_color: None,
             cam_pos,
             zoom,
         });
@@ -269,7 +269,7 @@ impl DrawState {
             camera: None,
             target: None,
             cam_pos: Vector2::zero(),
-            clear_color: Some(Color::TRANSPARENT),
+            clear_color: None,
             zoom: 1.0,
         });
 
