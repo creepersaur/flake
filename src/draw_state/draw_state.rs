@@ -896,7 +896,7 @@ impl DrawState {
                 position: Vector3::new(pos.x, pos.y, 0.0),
                 size,
                 rotation: p.rotation,
-                radius: Vector4::zero(),
+                radius: p.corner_radius,
                 color: p.color,
                 shape: Shape::Rectangle,
                 tri_points: [Vector2::zero(); 3],

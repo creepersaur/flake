@@ -1,5 +1,6 @@
-use crate::prelude::{Image, Rect, Vector2, WHITE, update_texture};
+use crate::{misc::math::Vector4, prelude::{Image, Rect, Vector2, WHITE, update_texture}};
 use anyhow::*;
+use cgmath::num_traits::zero;
 use image::GenericImageView;
 use wgpu::*;
 
@@ -362,6 +363,7 @@ impl GpuTexture {
 /// - Flip on X
 /// - Flip on Y
 /// - Pivot
+/// - Corner Rounding/Radius
 pub struct DrawTextureParams {
     pub dest_size: Option<Vector2>,
     pub source: Option<Rect>, // x, y, w, h in pixels
@@ -370,6 +372,7 @@ pub struct DrawTextureParams {
     pub flip_y: bool,
     pub pivot: Option<Vector2>, // world coords, default = center
     pub color: crate::prelude::Color,
+	pub corner_radius: Vector4,
 }
 
 impl Default for DrawTextureParams {
@@ -382,6 +385,7 @@ impl Default for DrawTextureParams {
             flip_y: false,
             pivot: None,
             color: WHITE,
+			corner_radius: zero()
         }
     }
 }

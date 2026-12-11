@@ -131,6 +131,7 @@ impl State {
             &camera_bind_group_layout,
             &texture_layout,
             BlendState::ALPHA_BLENDING,
+            false,
         );
         let render_pipeline_premul = Self::get_render_pipeline(
             &device,
@@ -138,6 +139,7 @@ impl State {
             &camera_bind_group_layout,
             &texture_layout,
             BlendState::PREMULTIPLIED_ALPHA_BLENDING,
+            true,
         );
 
         /// # ANTI-ALIASING (MSAA)
@@ -610,6 +612,7 @@ impl State {
         camera_bind_group_layout: &BindGroupLayout,
         texture_layout: &BindGroupLayout,
         blend: BlendState,
+        premul: bool,
     ) -> RenderPipeline {
         let shader = device.create_shader_module(include_wgsl!("shaders/shader.wgsl"));
 
@@ -638,7 +641,10 @@ impl State {
                     blend: Some(blend),
                     write_mask: ColorWrites::ALL,
                 })],
-                compilation_options: Default::default(),
+                compilation_options: PipelineCompilationOptions {
+                    constants: &[("PREMUL", if premul { 1.0 } else { 0.0 })],
+                    ..Default::default()
+                },
             }),
 
             primitive: PrimitiveState {
@@ -850,17 +856,23 @@ impl State {
                         };
                         (
                             &rt.msaa_view,
-                            &self.textures[rt.texture.id].as_ref().unwrap().gpu.view,
+                            &self.textures[rt.texture.id]
+                                .as_ref()
+                                .expect("Texture was freed before use")
+                                .gpu
+                                .view,
                             &rt.depth.view,
                             load,
                         )
                     }
                     None => {
-                        let load = match (screen_cleared, self.clear_color) {
-                            (false, Some(c)) => LoadOp::Clear(c.to_wgpu()),
-                            _ => LoadOp::Load,
-                        };
+                        let first = !screen_cleared;
                         screen_cleared = true;
+                        let load = match (first, seg.clear_color) {
+                            (_, Some(c)) => LoadOp::Clear(c.to_wgpu()),
+                            (true, None) => LoadOp::Clear(FlakeColor::TRANSPARENT.to_wgpu()),
+                            (false, None) => LoadOp::Load,
+                        };
                         (&self.msaa_view, &view, &self.depth_texture.view, load)
                     }
                 };
@@ -1223,10 +1235,9 @@ impl State {
                 height,
                 filter_type,
             },
-
             msaa_view: Self::create_msaa_view(&self.device, format, width, height),
-
             depth: GpuTexture::create_depth_texture(&self.device, width, height, "depth_texture"),
+            freed: false,
         }
     }
 

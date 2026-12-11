@@ -1,23 +1,26 @@
 struct InstanceInput {
-    @location(5)  pos: vec3<f32>,
-    @location(6)  rotation: f32,
-    @location(7)  size: vec2<f32>,
-    @location(8)  radius: vec4<f32>,
-    @location(9)  model_color: vec4<f32>, // Unorm8x4 arrives as 0..1 floats
+    @location(5) pos: vec3<f32>,
+    @location(6) rotation: f32,
+    @location(7) size: vec2<f32>,
+    @location(8) radius: vec4<f32>,
+    @location(9) model_color: vec4<f32>, // Unorm8x4 arrives as 0..1 floats
     @location(10) shape: u32,
     @location(11) tri_point_1: vec2<f32>,
     @location(12) tri_point_2: vec2<f32>,
     @location(13) tri_point_3: vec2<f32>,
     @location(14) uv_rect: vec4<f32>,
-};
+}
 
 struct CameraUniform {
     view_proj: mat4x4<f32>,
-};
+}
 
-@group(0) @binding(0) var<uniform> camera: CameraUniform;
-@group(1) @binding(0) var t_diffuse: texture_2d<f32>;
-@group(1) @binding(1) var s_diffuse: sampler;
+@group(0) @binding(0)
+var<uniform> camera: CameraUniform;
+@group(1) @binding(0)
+var t_diffuse: texture_2d<f32>;
+@group(1) @binding(1)
+var s_diffuse: sampler;
 
 struct VertexInput {
     @location(0) position: vec3<f32>,
@@ -27,13 +30,17 @@ struct VertexInput {
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) color: vec4<f32>,
-    @location(1) @interpolate(flat) shape: u32,
+    @interpolate(flat)
+    @location(1) shape: u32,
     @location(2) uv: vec2<f32>,
     @location(3) tex_uv: vec2<f32>,
     @location(4) local: vec2<f32>,
-    @location(5) @interpolate(flat) half_size: vec2<f32>,
-    @location(6) @interpolate(flat) radius: vec4<f32>,
-    @location(7) @interpolate(flat) thickness: f32,
+    @interpolate(flat)
+    @location(5) half_size: vec2<f32>,
+    @interpolate(flat)
+    @location(6) radius: vec4<f32>,
+    @interpolate(flat)
+    @location(7) thickness: f32,
 }
 
 @vertex
@@ -54,12 +61,12 @@ fn vs_main(
 
     var world: vec3<f32>;
 
-    if (instance.shape == 2u) {
+    if instance.shape == 2u {
         var tri_points = array<vec2<f32>, 3>(
-            instance.tri_point_1,
-            instance.tri_point_2,
-            instance.tri_point_3,
-        );
+                instance.tri_point_1,
+                instance.tri_point_2,
+                instance.tri_point_3,
+            );
 
         world = vec3<f32>(tri_points[vertex_index], instance.pos.z);
         out.local = vec2<f32>(0.0);
@@ -78,7 +85,7 @@ fn vs_main(
 }
 
 fn corner_radius(p: vec2<f32>, r: vec4<f32>) -> f32 {
-    let top    = select(r.x, r.y, p.x > 0.0);
+    let top = select(r.x, r.y, p.x > 0.0);
     let bottom = select(r.w, r.z, p.x > 0.0);
     return select(top, bottom, p.y > 0.0);
 }
@@ -88,6 +95,8 @@ fn sd_round_box(p: vec2<f32>, b: vec2<f32>, r: vec4<f32>) -> f32 {
     let q = abs(p) - b + vec2<f32>(rad);
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - rad;
 }
+
+override PREMUL: bool = false;
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -108,17 +117,29 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let tex = textureSample(t_diffuse, s_diffuse, in.tex_uv);
     let color = in.color * tex;
 
-    if color.a <= 0.0 { discard; }
+    if color.a <= 0.0 {
+        discard;
+    }
 
     if in.shape == 1u {
         let alpha = 1.0 - smoothstep(0.491, 0.5, length(in.uv - vec2<f32>(0.5)));
-        if alpha <= 0.0 { discard; }
+        if alpha <= 0.0 {
+            discard;
+        }
         return vec4<f32>(color.rgb, color.a * alpha);
     }
 
     if in.shape == 0u {
-        if rect_alpha <= 0.0 { discard; }
-        return vec4<f32>(color.rgb, color.a * rect_alpha);
+        if rect_alpha <= 0.0 {
+            discard;
+        }
+        let a = color.a * rect_alpha;
+        if PREMUL {
+            // tex.rgb is already premultiplied by tex.a
+            let k = in.color.a * rect_alpha;
+            return vec4<f32>(tex.rgb * in.color.rgb * k, a);
+        }
+        return vec4<f32>(color.rgb, a);
     }
 
     return color;

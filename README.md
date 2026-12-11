@@ -352,19 +352,55 @@ instead, then switch it back to the default screen camera afterward.
 ```rust
 // Create a render target using a width and height
 let target = render_target(100, 100, FilterType::Linear);
+
+// Create a camera that uses the target.
 let cam = Camera2D {
     render_target: Some(target.clone()),
     ..Default::default()
 };
 ```
+**Or just use the shorthand:**
+```rust
+let (target, cam) = render_target_with_cam2d(100, 100, FilterType::Linear);
+```
 
 It is advised that you create the target and the camera before the `loop {}`
 since creating targets infinitely at runtime will clog memory and speed.
 
+To draw to this target you must set the currently active camera to one that
+uses the render target.
+The camera we made can be used using:
+
 ```rust
+set_camera(&cam);
+
+// Now we can draw to the target instead of the main window
+clear_background(YELLOW); // fill the target's texture with YELLOW
+draw_circle(0.0, 0.0, 50.0, RED);
+draw_rectangle(75.0, 75.0, 200.0, 200.0, BLUE);
+```
+
+> <u>**Note:**</u> You cannot draw the RenderTarget texture while
+> already using its camera as that will give you a WGPU error.
+
+When you draw on a render target everything outside will get cut off.
+Scrolling UI or rectangular clipping masks utilize this feature.
+
+Remember to switch back to the default camera so that you actually draw to the window:
+
+```rust
+set_default_camera();
+
 // Draw the RenderTarget's texture at (0, 0) with size (100, 100)
 draw_texture(target.texture, 0.0, 0.0, 100.0, 100.0, WHITE);
 ```
+
+### Cleaning Up
+
+When you're done with a RenderTarget you can call `free()` or `destroy()` on it (same thing).
+This frees up VRAM. But remember to check if a target is still valid using the `freed()` method.
+
+---
 
 # Flake Types
 
